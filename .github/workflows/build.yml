@@ -31,7 +31,7 @@ jobs:
       - name: Build package display-name and icon revision
         run: |
           echo "Using packages currently present in debs/"
-          ls -lah debs/*.deb
+          find debs -maxdepth 1 -type f -name '*.deb' -print || true
 
       - name: Fetch SHGnix GitHub avatar as repository icon
         run: |
@@ -66,11 +66,12 @@ jobs:
           shopt -s nullglob
           debs=(debs/*.deb)
           if [ ${#debs[@]} -eq 0 ]; then
-            echo "No Debian packages found in debs/" >&2
-            exit 1
+            echo "No Debian packages found; publishing an empty Packages index."
+            : > Packages
+          else
+            dpkg-scanpackages --multiversion debs /dev/null > Packages
+            python3 scripts/enrich-packages.py Packages metadata/packages.json
           fi
-          dpkg-scanpackages --multiversion debs /dev/null > Packages
-          python3 scripts/enrich-packages.py Packages metadata/packages.json
           gzip -9fk Packages
 
       - name: Generate Release
